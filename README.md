@@ -29,7 +29,7 @@ Either use the Blueprint (**New → Blueprint**, pick this repo, and [render.yam
 | Health check path | `/health` |
 | Env: `DATABASE_URL` | Neon connection string |
 | Env: `JWT_SECRET` | a long random string |
-| Env: `CORS_ORIGIN` | your frontend's URL, e.g. `https://your-app.example.com` (comma-separate several) |
+| Env: `CORS_ORIGIN` | `https://bonebuddies.netlify.app` (already set in the Blueprint; comma-separate several, no trailing slash) |
 
 On Render's free plan the service sleeps after about 15 minutes idle, so the first request after that takes 30–60 seconds. Neon's free tier also pauses when idle, which adds a second or so.
 
