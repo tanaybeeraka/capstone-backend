@@ -9,7 +9,7 @@ const app = express();
 
 // Render sits behind a proxy; this lets rate limiting see the real client IP.
 app.set("trust proxy", 1);
-app.use(cors({ origin: config.corsOrigins }));
+app.use(cors({ origin: config.corsOrigins.length > 0 ? config.corsOrigins : true }));
 app.use(express.json({ limit: "50kb" }));
 
 // Render pings this often. It doesn't touch the database, so Neon can still scale to zero when idle.
