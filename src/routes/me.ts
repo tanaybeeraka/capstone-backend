@@ -13,12 +13,14 @@ meRouter.use(requireAuth);
  * claim more. Keep these in sync with the frontend question counts:
  *   lesson1: bones review (14 questions)
  *   lesson2: fracture final quiz (9 questions)
+ *   lesson5: X-ray explorer final quiz (6 questions)
  */
 const lessonQuizMaxXp: Record<string, number> = {
   lesson1: 140,
   lesson2: 90,
   lesson3: 30,
   lesson4: 40,
+  lesson5: 60,
 };
 
 /** XP the server awards for repeatable actions. The client says what happened; the server decides the amount. */
@@ -80,7 +82,7 @@ meRouter.put("/lesson-progress", async (req, res) => {
   const userId = currentUserId(req);
   const { progress } = z.object({
     progress: z.object({
-      lessonIndex: z.number().int().min(0).max(3),
+      lessonIndex: z.number().int().min(0).max(4),
       slideIndex: z.number().int().min(0).max(30),
     }),
   }).parse(req.body);

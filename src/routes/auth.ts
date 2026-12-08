@@ -29,16 +29,6 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
-/** Mirrors the frontend's startFirstDay(): a user's first sign-in starts their streak at 1. */
-async function startFirstDay(userId: string) {
-  await pool.query(
-    `UPDATE users
-        SET streak_count = 1, streak_last_active = (now() AT TIME ZONE 'utc')::date, updated_at = now()
-      WHERE id = $1 AND streak_count = 0`,
-    [userId],
-  );
-}
-
 authRouter.post("/signup", async (req, res) => {
   const body = signupSchema.parse(req.body);
   const passwordHash = await bcrypt.hash(body.password, 12);
@@ -50,7 +40,6 @@ authRouter.post("/signup", async (req, res) => {
       [body.firstName, body.lastName, body.username, body.email, passwordHash],
     );
     const userId: string = rows[0].id;
-    await startFirstDay(userId);
     res.status(201).json({ token: signToken(userId), user: await getPublicUser(pool, userId) });
   } catch (error) {
     // 23505 = unique_violation
@@ -71,6 +60,5 @@ authRouter.post("/login", async (req, res) => {
   const row = rows[0];
   const passwordMatches = row ? await bcrypt.compare(body.password, row.password_hash) : false;
   if (!row || !passwordMatches) throw new HttpError(401, "That username and password don’t match. Try again!");
-  await startFirstDay(row.id);
   res.json({ token: signToken(row.id), user: await getPublicUser(pool, row.id) });
 });

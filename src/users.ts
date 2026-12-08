@@ -30,7 +30,8 @@ export type PublicUser = {
   lesson2FinalQuizCompleted: boolean;
   lesson3QuizCompleted: boolean;
   lesson4QuizCompleted: boolean;
-  lessonProgress: { lessonIndex: 0 | 1 | 2 | 3; slideIndex: number } | null;
+  lesson5QuizCompleted: boolean;
+  lessonProgress: { lessonIndex: 0 | 1 | 2 | 3 | 4; slideIndex: number } | null;
   ownedSkins: string[];
   equippedSkin: string;
   streak: { count: number; lastActiveDate: string | null };
@@ -64,6 +65,7 @@ export async function getPublicUser(db: Db, userId: string): Promise<PublicUser>
     lesson2FinalQuizCompleted: lessons.includes("lesson2"),
     lesson3QuizCompleted: lessons.includes("lesson3"),
     lesson4QuizCompleted: lessons.includes("lesson4"),
+    lesson5QuizCompleted: lessons.includes("lesson5"),
     lessonProgress: row.lesson_progress,
     ownedSkins: row.owned_skins,
     equippedSkin: row.equipped_skin,
