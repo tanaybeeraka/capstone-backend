@@ -1,3 +1,5 @@
+import bcrypt from "bcryptjs";
+import rateLimit from "express-rate-limit";
 import { Router } from "express";
 import { z } from "zod";
 import { currentUserId, requireAuth } from "../auth.js";
@@ -44,6 +46,13 @@ const skinPrices: Record<string, number> = {
   rainbow: 2000,
 };
 
+const passwordChangeRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+});
+
 // GET /me — everything the frontend needs after sign-in or on page load.
 meRouter.get("/", async (req, res) => {
   res.json({ user: await getPublicUser(pool, currentUserId(req)) });
@@ -78,6 +87,28 @@ meRouter.put("/profile", async (req, res) => {
   res.json({ user: await getPublicUser(pool, userId) });
 });
 
+// PUT /me/password — verify the current password before replacing its hash.
+meRouter.put("/password", passwordChangeRateLimit, async (req, res) => {
+  const userId = currentUserId(req);
+  const { currentPassword, newPassword } = z.object({
+    currentPassword: z.string().min(1).max(200),
+    newPassword: z.string().min(4).max(200),
+  }).parse(req.body);
+  if (currentPassword === newPassword) {
+    throw new HttpError(400, "Choose a new password that is different from your current one.");
+  }
+
+  const { rows } = await pool.query("SELECT password_hash FROM users WHERE id = $1", [userId]);
+  const user = rows[0];
+  if (!user || !(await bcrypt.compare(currentPassword, user.password_hash))) {
+    throw new HttpError(400, "Your current password is incorrect.");
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 12);
+  await pool.query("UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1", [userId, passwordHash]);
+  res.json({ message: "Your password has been changed." });
+});
+
 meRouter.put("/lesson-progress", async (req, res) => {
   const userId = currentUserId(req);
   const { progress } = z.object({
@@ -86,7 +117,27 @@ meRouter.put("/lesson-progress", async (req, res) => {
       slideIndex: z.number().int().min(0).max(30),
     }),
   }).parse(req.body);
-  await pool.query("UPDATE users SET lesson_progress = $2, updated_at = now() WHERE id = $1", [userId, progress]);
+  await pool.query(
+    `WITH previous_progress AS (
+       SELECT CASE
+         WHEN jsonb_typeof(lesson_progress->'lessons') = 'object' THEN lesson_progress->'lessons'
+         WHEN lesson_progress ? 'lessonIndex' AND lesson_progress ? 'slideIndex'
+           THEN jsonb_build_object(lesson_progress->>'lessonIndex', lesson_progress->'slideIndex')
+         ELSE '{}'::jsonb
+       END AS lessons
+       FROM users WHERE id = $1
+     )
+     UPDATE users
+     SET lesson_progress = jsonb_build_object(
+       'lessonIndex', $2::integer,
+       'slideIndex', $3::integer,
+       'lessons', previous_progress.lessons || jsonb_build_object($2::text, $3::integer)
+     ),
+     updated_at = now()
+     FROM previous_progress
+     WHERE id = $1`,
+    [userId, progress.lessonIndex, progress.slideIndex],
+  );
   res.json({ user: await getPublicUser(pool, userId) });
 });
 

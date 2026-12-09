@@ -31,7 +31,11 @@ export type PublicUser = {
   lesson3QuizCompleted: boolean;
   lesson4QuizCompleted: boolean;
   lesson5QuizCompleted: boolean;
-  lessonProgress: { lessonIndex: 0 | 1 | 2 | 3 | 4; slideIndex: number } | null;
+  lessonProgress: {
+    lessonIndex: 0 | 1 | 2 | 3 | 4;
+    slideIndex: number;
+    lessons?: Partial<Record<0 | 1 | 2 | 3 | 4, number>>;
+  } | null;
   ownedSkins: string[];
   equippedSkin: string;
   streak: { count: number; lastActiveDate: string | null };

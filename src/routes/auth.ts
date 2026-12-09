@@ -34,8 +34,10 @@ authRouter.post("/signup", async (req, res) => {
   const passwordHash = await bcrypt.hash(body.password, 12);
   try {
     const { rows } = await pool.query(
-      `INSERT INTO users (first_name, last_name, username, email, password_hash)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO users (
+         first_name, last_name, username, email, password_hash, streak_count, streak_last_active
+       )
+       VALUES ($1, $2, $3, $4, $5, 1, (now() AT TIME ZONE 'utc')::date)
        RETURNING id`,
       [body.firstName, body.lastName, body.username, body.email, passwordHash],
     );
@@ -60,5 +62,11 @@ authRouter.post("/login", async (req, res) => {
   const row = rows[0];
   const passwordMatches = row ? await bcrypt.compare(body.password, row.password_hash) : false;
   if (!row || !passwordMatches) throw new HttpError(401, "That username and password don’t match. Try again!");
+  await pool.query(
+    `UPDATE users
+        SET streak_count = 1, streak_last_active = (now() AT TIME ZONE 'utc')::date, updated_at = now()
+      WHERE id = $1 AND streak_count = 0 AND streak_last_active IS NULL`,
+    [row.id],
+  );
   res.json({ token: signToken(row.id), user: await getPublicUser(pool, row.id) });
 });
