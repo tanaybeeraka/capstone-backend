@@ -16,6 +16,7 @@ meRouter.use(requireAuth);
  *   lesson1: bones review (14 questions)
  *   lesson2: fracture final quiz (9 questions)
  *   lesson5: X-ray explorer final quiz (6 questions)
+ *   lesson6: doctor's office visit (4 questions)
  */
 const lessonQuizMaxXp: Record<string, number> = {
   lesson1: 140,
@@ -23,6 +24,7 @@ const lessonQuizMaxXp: Record<string, number> = {
   lesson3: 30,
   lesson4: 40,
   lesson5: 60,
+  lesson6: 40,
 };
 
 /** XP the server awards for repeatable actions. The client says what happened; the server decides the amount. */
@@ -135,7 +137,7 @@ meRouter.put("/lesson-progress", async (req, res) => {
   const userId = currentUserId(req);
   const { progress } = z.object({
     progress: z.object({
-      lessonIndex: z.number().int().min(0).max(4),
+      lessonIndex: z.number().int().min(0).max(5),
       slideIndex: z.number().int().min(0).max(30),
     }),
   }).parse(req.body);

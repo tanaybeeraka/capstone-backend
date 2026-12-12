@@ -31,10 +31,11 @@ export type PublicUser = {
   lesson3QuizCompleted: boolean;
   lesson4QuizCompleted: boolean;
   lesson5QuizCompleted: boolean;
+  lesson6QuizCompleted: boolean;
   lessonProgress: {
-    lessonIndex: 0 | 1 | 2 | 3 | 4;
+    lessonIndex: 0 | 1 | 2 | 3 | 4 | 5;
     slideIndex: number;
-    lessons?: Partial<Record<0 | 1 | 2 | 3 | 4, number>>;
+    lessons?: Partial<Record<0 | 1 | 2 | 3 | 4 | 5, number>>;
   } | null;
   ownedSkins: string[];
   equippedSkin: string;
@@ -75,6 +76,7 @@ export async function getPublicUser(db: Db, userId: string): Promise<PublicUser>
     lesson3QuizCompleted: lessons.includes("lesson3"),
     lesson4QuizCompleted: lessons.includes("lesson4"),
     lesson5QuizCompleted: lessons.includes("lesson5"),
+    lesson6QuizCompleted: lessons.includes("lesson6"),
     lessonProgress: row.lesson_progress,
     ownedSkins: row.owned_skins,
     equippedSkin: row.equipped_skin,
