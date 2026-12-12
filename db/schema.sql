@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS users (
   lesson_progress      JSONB,
   streak_count         INTEGER NOT NULL DEFAULT 0,
   streak_last_active   DATE,
+  streak_freezes       INTEGER NOT NULL DEFAULT 0 CONSTRAINT users_streak_freezes_range CHECK (streak_freezes BETWEEN 0 AND 2),
+  streak_freeze_used   DATE,
   created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -26,6 +28,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_idx ON users (lower(email));
 ALTER TABLE users ADD COLUMN IF NOT EXISTS owned_skins TEXT[] NOT NULL DEFAULT ARRAY['classic'];
 ALTER TABLE users ADD COLUMN IF NOT EXISTS equipped_skin TEXT NOT NULL DEFAULT 'classic';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS lesson_progress JSONB;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS streak_freezes INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS streak_freeze_used DATE;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'users_streak_freezes_range') THEN
+    ALTER TABLE users ADD CONSTRAINT users_streak_freezes_range CHECK (streak_freezes BETWEEN 0 AND 2);
+  END IF;
+END $$;
 
 -- One row per lesson quiz whose XP has been claimed. The primary key makes each claim one-time.
 CREATE TABLE IF NOT EXISTS lesson_completions (

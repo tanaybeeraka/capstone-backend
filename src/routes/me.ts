@@ -32,6 +32,28 @@ const xpRewards = {
   "recovery-quiz": 5, // a correct recovery-quiz answer
 } as const;
 
+const updateStreakSql = `WITH today AS (SELECT (now() AT TIME ZONE 'utc')::date AS d)
+  UPDATE users
+     SET streak_count = CASE
+           WHEN streak_last_active = today.d THEN streak_count
+           WHEN streak_last_active = today.d - 1 THEN streak_count + 1
+           WHEN streak_last_active = today.d - 2 AND streak_freezes > 0 THEN streak_count + 1
+           ELSE 1
+         END,
+         streak_freezes = CASE
+           WHEN streak_last_active = today.d - 2 AND streak_freezes > 0 THEN streak_freezes - 1
+           ELSE streak_freezes
+         END,
+         streak_last_active = today.d,
+         streak_freeze_used = CASE
+           WHEN streak_last_active = today.d THEN streak_freeze_used
+           WHEN streak_last_active = today.d - 2 AND streak_freezes > 0 THEN today.d
+           ELSE NULL
+         END,
+         updated_at = now()
+    FROM today
+   WHERE id = $1`;
+
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD.");
 const skinPrices: Record<string, number> = {
   classic: 0,
@@ -157,6 +179,7 @@ meRouter.post("/lessons/:lessonId/quiz", async (req, res) => {
     );
     if (inserted.rowCount === 1 && earnedXp > 0) {
       await client.query("UPDATE users SET xp = xp + $2, updated_at = now() WHERE id = $1", [userId, earnedXp]);
+      await client.query(updateStreakSql, [userId]);
     }
     return getPublicUser(client, userId);
   });
@@ -166,21 +189,56 @@ meRouter.post("/lessons/:lessonId/quiz", async (req, res) => {
 // POST /me/streak — record that the user finished a lesson today (mirrors the frontend's completeLesson()).
 meRouter.post("/streak", async (req, res) => {
   const userId = currentUserId(req);
-  await pool.query(
-    `WITH today AS (SELECT (now() AT TIME ZONE 'utc')::date AS d)
-     UPDATE users
-        SET streak_count = CASE
-              WHEN streak_last_active = today.d THEN streak_count
-              WHEN streak_last_active = today.d - 1 THEN streak_count + 1
-              ELSE 1
-            END,
-            streak_last_active = today.d,
-            updated_at = now()
-       FROM today
-      WHERE id = $1`,
-    [userId],
-  );
+  await pool.query(updateStreakSql, [userId]);
   res.json({ user: await getPublicUser(pool, userId) });
+});
+
+meRouter.post("/streak-freezes/purchase", async (req, res) => {
+  const userId = currentUserId(req);
+  const user = await withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `SELECT xp, streak_freezes, streak_freeze_used,
+              (now() AT TIME ZONE 'utc')::date AS today
+         FROM users WHERE id = $1 FOR UPDATE`,
+      [userId],
+    );
+    const row = rows[0];
+    const undoableFreeze = row.streak_freeze_used === row.today ? 1 : 0;
+    if (row.streak_freezes + undoableFreeze >= 2) {
+      throw new HttpError(409, "You can only keep two streak freezes at a time.");
+    }
+    if (row.xp < 200) throw new HttpError(409, "You need 200 XP to buy a streak freeze.");
+    await client.query(
+      "UPDATE users SET xp = xp - 200, streak_freezes = streak_freezes + 1, updated_at = now() WHERE id = $1",
+      [userId],
+    );
+    return getPublicUser(client, userId);
+  });
+  res.json({ user });
+});
+
+meRouter.post("/streak-freezes/undo", async (req, res) => {
+  const userId = currentUserId(req);
+  const user = await withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `SELECT streak_freezes, streak_freeze_used,
+              (now() AT TIME ZONE 'utc')::date AS today
+         FROM users WHERE id = $1 FOR UPDATE`,
+      [userId],
+    );
+    const row = rows[0];
+    if (row.streak_freeze_used !== row.today) {
+      return getPublicUser(client, userId);
+    }
+    if (row.streak_freezes >= 2) throw new HttpError(409, "Your streak-freeze backpack is full, so this freeze can’t be returned.");
+    await client.query(
+      `UPDATE users SET streak_count = 1, streak_freezes = streak_freezes + 1,
+       streak_freeze_used = NULL, updated_at = now() WHERE id = $1`,
+      [userId],
+    );
+    return getPublicUser(client, userId);
+  });
+  res.json({ user });
 });
 
 // POST /me/xp/earn — award XP for a repeatable action.
@@ -194,11 +252,15 @@ meRouter.post("/xp/earn", async (req, res) => {
     })
     .parse(req.body);
   const amount = xpRewards[source] * count;
-  const { rows } = await pool.query("UPDATE users SET xp = xp + $2, updated_at = now() WHERE id = $1 RETURNING xp", [
-    userId,
-    amount,
-  ]);
-  res.json({ xp: rows[0].xp });
+  const user = await withTransaction(async (client) => {
+    await client.query(
+      "UPDATE users SET xp = xp + $2, updated_at = now() WHERE id = $1 RETURNING xp",
+      [userId, amount],
+    );
+    await client.query(updateStreakSql, [userId]);
+    return getPublicUser(client, userId);
+  });
+  res.json({ user });
 });
 
 meRouter.post("/skins/purchase", async (req, res) => {

@@ -38,7 +38,12 @@ export type PublicUser = {
   } | null;
   ownedSkins: string[];
   equippedSkin: string;
-  streak: { count: number; lastActiveDate: string | null };
+  streak: {
+    count: number;
+    lastActiveDate: string | null;
+    freezes: number;
+    freezeUsedDate: string | null;
+  };
 };
 
 type Db = Pool | PoolClient;
@@ -73,6 +78,11 @@ export async function getPublicUser(db: Db, userId: string): Promise<PublicUser>
     lessonProgress: row.lesson_progress,
     ownedSkins: row.owned_skins,
     equippedSkin: row.equipped_skin,
-    streak: { count: row.streak_count, lastActiveDate: row.streak_last_active },
+    streak: {
+      count: row.streak_count,
+      lastActiveDate: row.streak_last_active,
+      freezes: row.streak_freezes,
+      freezeUsedDate: row.streak_freeze_used,
+    },
   };
 }
