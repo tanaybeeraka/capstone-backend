@@ -124,6 +124,9 @@ meRouter.put("/password", passwordChangeRateLimit, async (req, res) => {
 
   const { rows } = await pool.query("SELECT password_hash FROM users WHERE id = $1", [userId]);
   const user = rows[0];
+  if (user && !user.password_hash) {
+    throw new HttpError(400, "Your account signs in with Google, so it doesn’t have a password to change.");
+  }
   if (!user || !(await bcrypt.compare(currentPassword, user.password_hash))) {
     throw new HttpError(400, "Your current password is incorrect.");
   }

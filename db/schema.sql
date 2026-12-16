@@ -30,6 +30,12 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS equipped_skin TEXT NOT NULL DEFAULT '
 ALTER TABLE users ADD COLUMN IF NOT EXISTS lesson_progress JSONB;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS streak_freezes INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS streak_freeze_used DATE;
+
+-- Google sign-in: google_sub is Google's permanent ID for the account. Accounts created with
+-- Google have no password, so password_hash may be NULL.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub_idx ON users (google_sub);
+ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'users_streak_freezes_range') THEN
     ALTER TABLE users ADD CONSTRAINT users_streak_freezes_range CHECK (streak_freezes BETWEEN 0 AND 2);
